@@ -24,7 +24,8 @@ classifiers = [
     "Environment :: Console"
 ]
 dependencies = [
-    "pyusb>=1.1.1"
+    "jsonpickle>=4.1.1",
+    "pyusb>=1.1.1",
 ]
 dynamic = ["readme", "version"]
 
