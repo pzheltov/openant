@@ -7,14 +7,17 @@ codes and auto-disabled when the output stream is not a TTY (so piping
 through `tee`, redirecting to a file, or setting NO_COLOR keeps the log
 plain). Set FORCE_COLOR=1 to override TTY detection.
 """
+import dataclasses
 import logging
 import os
 import sys
+from enum import Enum
 
 
 _RESET = "\x1b[0m"
 _DIM = "\x1b[2m"
 _BOLD = "\x1b[1m"
+_GREY = "\x1b[38;5;245m"  # mid-grey on 256-color palette
 
 _LEVEL_COLOR = {
     logging.DEBUG: "\x1b[36m",         # cyan
@@ -63,6 +66,66 @@ class ColorFormatter(logging.Formatter):
         if record.exc_text:
             line = f"{line}\n{record.exc_text}"
         return line
+
+
+def _format_scalar(value) -> str:
+    """Render a non-dataclass field value: enums by name, floats trimmed."""
+    if isinstance(value, Enum):
+        return value.name
+    if isinstance(value, float):
+        return f"{value:g}"
+    return repr(value) if isinstance(value, str) else str(value)
+
+
+def _render_key(name: str, width: int, use_color: bool) -> str:
+    if use_color:
+        return f"{_GREY}{name:<{width}} ={_RESET}"
+    return f"{name:<{width}} ="
+
+
+def format_dataclass(obj, indent: str = "  ", use_color=None, _depth: int = 0) -> str:
+    """
+    Pretty-print a dataclass instance as one ``key = value`` per indented
+    line, with the ``key =`` portion rendered in grey when colour is on.
+    Recurses into nested dataclasses and into lists / dicts of dataclasses.
+    Falls back to ``repr(obj)`` for non-dataclass inputs. Auto-detects
+    color from sys.stdout unless ``use_color`` is set explicitly.
+    """
+    if not dataclasses.is_dataclass(obj):
+        return repr(obj)
+    if use_color is None:
+        use_color = _color_enabled(sys.stdout)
+
+    prefix = indent * (_depth + 1)
+    fields = dataclasses.fields(obj)
+    width = max((len(f.name) for f in fields), default=0)
+
+    lines = []
+    for field in fields:
+        name = field.name
+        value = getattr(obj, name)
+        key = _render_key(name, width, use_color)
+
+        if dataclasses.is_dataclass(value):
+            lines.append(f"{prefix}{key}")
+            lines.append(format_dataclass(value, indent, use_color, _depth + 1))
+        elif isinstance(value, list) and value and all(
+            dataclasses.is_dataclass(item) for item in value
+        ):
+            lines.append(f"{prefix}{key}")
+            for i, item in enumerate(value):
+                lines.append(f"{prefix}{indent}[{i}]")
+                lines.append(format_dataclass(item, indent, use_color, _depth + 2))
+        elif isinstance(value, dict) and value and all(
+            dataclasses.is_dataclass(item) for item in value.values()
+        ):
+            lines.append(f"{prefix}{key}")
+            for k, item in value.items():
+                lines.append(f"{prefix}{indent}[{k!r}]")
+                lines.append(format_dataclass(item, indent, use_color, _depth + 2))
+        else:
+            lines.append(f"{prefix}{key} {_format_scalar(value)}")
+    return "\n".join(lines)
 
 
 def setup_logging(level_name: str) -> None:
