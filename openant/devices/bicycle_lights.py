@@ -9,6 +9,29 @@ from .common import AntPlusDevice, DeviceData, DeviceType
 _logger = logging.getLogger(__name__)
 
 
+_PAGE_NAMES = {
+    0x01: "Light States 1",
+    0x02: "Light Capabilities",
+    0x03: "Sub-light State",
+    0x04: "Sub-light Capabilities",
+    0x05: "Mode Description",
+    0x06: "Sub-light Mode Support",
+    0x10: "Connected Lights' Manufacturer Info",
+    0x11: "Connected Lights' Product Info",
+    0x12: "Main Light's Channel ID",
+    0x13: "Supplementary Info",
+    0x20: "Disconnect Command",
+    0x21: "Connect Command",
+    0x22: "Light Settings Command",
+    0x23: "Channel Period Decimation",
+    0x46: "Request Data Page",
+    0x50: "Manufacturer's Identification",
+    0x51: "Product Information",
+    0x52: "Battery Status",
+    0x53: "Time and Date",
+}
+
+
 class LightType(Enum):
     Headlight = 0
     Taillight = 2
@@ -186,9 +209,13 @@ class BicycleLights(AntPlusDevice):
 
     def on_data(self, data):
         page = data[0]
+        first_seen = page not in self._received_pages
         self._received_pages.add(page)
 
         _logger.debug(f"{self} on_data: {data}")
+        page_name = _PAGE_NAMES.get(page, "Unknown")
+        marker = " (first)" if first_seen else ""
+        _logger.info(f"{self} received page {page:#04x} {page_name}{marker}")
 
         # When a common identification page arrives, optionally auto-request
         # pages that aren't part of the default broadcast rotation

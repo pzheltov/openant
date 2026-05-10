@@ -9,7 +9,13 @@ from ..devices.scanner import Scanner
 from ..devices.utilities import auto_create_device
 
 
-def auto_scanner(file_path=None, device_id=0, device_type=0, auto_create=False):
+def auto_scanner(
+    file_path=None,
+    device_id=0,
+    device_type=0,
+    auto_create=False,
+    auto_request_pages=None,
+):
     # list of auto created devices
     devices = []
 
@@ -38,7 +44,13 @@ def auto_scanner(file_path=None, device_id=0, device_type=0, auto_create=False):
 
         if auto_create and len(devices) < 16:
             try:
-                dev = auto_create_device(node, device_id, device_type, device_trans)
+                dev = auto_create_device(
+                    node,
+                    device_id,
+                    device_type,
+                    device_trans,
+                    auto_request_pages=auto_request_pages,
+                )
                 # closure callback of on_device_data with device
                 dev.on_device_data = lambda _, page_name, data, dev=dev: on_device_data(
                     dev, page_name, data
@@ -81,7 +93,8 @@ def _run(args):
         file_path=args.outfile,
         device_id=args.device_id,
         device_type=device_type,
-        auto_create=args.auto_create,
+        auto_create=args.auto_create or bool(args.auto_request),
+        auto_request_pages=args.auto_request or None,
     )
 
 
@@ -122,6 +135,19 @@ def add_subparser(subparsers, name="scan"):
         "-a",
         action="store_true",
         help="Auto-create device profile object and print device page data updates",
+    )
+    parser.add_argument(
+        "--auto-request",
+        dest="auto_request",
+        type=lambda x: int(x, 0),
+        nargs="*",
+        default=[],
+        metavar="PAGE",
+        help=(
+            "Page numbers (decimal or 0x-prefixed hex) to auto-request from "
+            "device profiles that support it (e.g. BicycleLights). Implies "
+            "--auto_create. Example: --auto-request 0x02 0x04 0x06"
+        ),
     )
 
     parser.set_defaults(func=_run)
