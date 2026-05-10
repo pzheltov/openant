@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import jsonpickle
@@ -27,7 +28,9 @@ def auto_scanner(
     # the scanner
     scanner = Scanner(node, device_id=device_id, device_type=device_type)
 
-    # local function to call when device updates common data
+    # local function to call when Scanner's wildcard channel sees a common
+    # page update. Only used when -a is not set; with -a the typed device's
+    # channel has fresher and more complete common data (see below).
     def on_update(device_tuple, common):
         device_id = device_tuple[0]
         print(f"Device #{device_id} common data update:")
@@ -54,6 +57,25 @@ def auto_scanner(
                     device_trans,
                     auto_request_pages=auto_request_pages,
                 )
+                # The Scanner's wildcard channel typically only catches the
+                # very first matching broadcast before the auto-created
+                # device-specific channel takes over routing, so its
+                # CommonData ends up half-populated (whichever of pages
+                # 0x50/0x51/0x52/0x53 happened to land first). The typed
+                # device's parent _on_data updates dev.data["common"] from
+                # *every* common page it receives, so use that instead.
+                # Snapshot + diff so we only print when something actually
+                # changes (otherwise we'd spam every channel period).
+                dev._common_snapshot = dataclasses.replace(dev.data["common"])
+
+                def on_dev_update(_data, dev=dev, device_id=device_id):
+                    current = dev.data["common"]
+                    if current != dev._common_snapshot:
+                        dev._common_snapshot = dataclasses.replace(current)
+                        print(f"Device #{device_id} common data update:")
+                        print(format_dataclass(current))
+
+                dev.on_update = on_dev_update
                 # closure callback of on_device_data with device
                 dev.on_device_data = lambda _, page_name, data, dev=dev: on_device_data(
                     dev, page_name, data
@@ -64,7 +86,8 @@ def auto_scanner(
 
     # add callback functions to scanner
     scanner.on_found = on_found
-    scanner.on_update = on_update
+    if not auto_create:
+        scanner.on_update = on_update
 
     # start scanner, exit on keyboard and clean up USB device on exit
     try:
