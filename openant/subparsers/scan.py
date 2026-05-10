@@ -8,7 +8,7 @@ from ..devices import ANTPLUS_NETWORK_KEY
 from ..devices.common import DeviceType
 from ..devices.scanner import Scanner
 from ..devices.utilities import auto_create_device
-from .._logging import format_dataclass
+from .._logging import format_dataclass, format_device, format_page
 
 
 def auto_scanner(
@@ -33,19 +33,20 @@ def auto_scanner(
     # channel has fresher and more complete common data (see below).
     def on_update(device_tuple, common):
         device_id = device_tuple[0]
-        print(f"Device #{device_id} common data update:")
+        print(f"Device {format_device(f'#{device_id}')} common data update:")
         print(format_dataclass(common))
 
     # local function to call when device update device specific page data
     def on_device_data(device, page_name, data):
-        print(f"Device {device} broadcast {page_name}:")
+        print(f"Device {format_device(device)} broadcast {format_page(page_name)}:")
         print(format_dataclass(data))
 
     # local function to call when a device is found - also does the auto-create if enabled
     def on_found(device_tuple):
         device_id, device_type, device_trans = device_tuple
         print(
-            f"Found new device #{device_id} {DeviceType(device_type)}; device_type: {device_type}, transmission_type: {device_trans}"
+            f"Found new device {format_device(f'#{device_id}')} {DeviceType(device_type)}; "
+            f"device_type: {device_type}, transmission_type: {device_trans}"
         )
 
         if auto_create and len(devices) < 16:
@@ -72,7 +73,7 @@ def auto_scanner(
                     current = dev.data["common"]
                     if current != dev._common_snapshot:
                         dev._common_snapshot = dataclasses.replace(current)
-                        print(f"Device #{device_id} common data update:")
+                        print(f"Device {format_device(f'#{device_id}')} common data update:")
                         print(format_dataclass(current))
 
                 dev.on_update = on_dev_update

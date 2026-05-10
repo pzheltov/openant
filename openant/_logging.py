@@ -18,6 +18,8 @@ _RESET = "\x1b[0m"
 _DIM = "\x1b[2m"
 _BOLD = "\x1b[1m"
 _GREY = "\x1b[38;5;245m"  # mid-grey on 256-color palette
+_PAGE = "\x1b[35m"           # magenta for ANT+ page references
+_DEVICE = "\x1b[1;34m"       # bold blue for device identifiers
 
 _LEVEL_COLOR = {
     logging.DEBUG: "\x1b[36m",         # cyan
@@ -66,6 +68,35 @@ class ColorFormatter(logging.Formatter):
         if record.exc_text:
             line = f"{line}\n{record.exc_text}"
         return line
+
+
+def format_page(label, use_color=None) -> str:
+    """
+    Wrap an ANT+ data-page reference (e.g. ``"0x01 Light States"``) in the
+    page color so it stands out in log lines and console prints. Caller
+    formats the label itself; this helper only adds the color codes.
+    Defaults to stderr-TTY color detection (most call sites are log
+    messages); pass ``use_color`` explicitly for stdout-targeted use.
+    """
+    text = str(label)
+    if use_color is None:
+        use_color = _color_enabled(sys.stderr)
+    if not use_color:
+        return text
+    return f"{_PAGE}{text}{_RESET}"
+
+
+def format_device(device, use_color=None) -> str:
+    """
+    Wrap a device identifier (an AntPlusDevice instance or any string-able
+    object) in the device color so it pops out from the rest of the line.
+    """
+    text = str(device)
+    if use_color is None:
+        use_color = _color_enabled(sys.stderr)
+    if not use_color:
+        return text
+    return f"{_DEVICE}{text}{_RESET}"
 
 
 def _format_scalar(value) -> str:

@@ -4,6 +4,7 @@ from enum import Enum
 from typing import Dict, List, Optional
 
 from ..easy.node import Node
+from .._logging import format_device, format_page
 from .common import AntPlusDevice, DeviceData, DeviceType
 
 _logger = logging.getLogger(__name__)
@@ -215,7 +216,10 @@ class BicycleLights(AntPlusDevice):
         _logger.debug(f"{self} on_data: {data}")
         page_name = _PAGE_NAMES.get(page, "Unknown")
         marker = " (first)" if first_seen else ""
-        _logger.info(f"{self} received page {page:#04x} {page_name}{marker}")
+        _logger.info(
+            f"{format_device(self)} received page "
+            f"{format_page(f'{page:#04x} {page_name}')}{marker}"
+        )
 
         # When a common identification page arrives, optionally auto-request
         # pages that aren't part of the default broadcast rotation
@@ -385,7 +389,8 @@ class BicycleLights(AntPlusDevice):
             0x01,
         ]
         _logger.info(
-            f"{self} requesting data page {page:#04x} "
+            f"{format_device(self)} requesting data page "
+            f"{format_page(f'{page:#04x}')} "
             f"(light_index={light_index}, no_times={no_times})"
         )
         self.send_acknowledged_data(data)
