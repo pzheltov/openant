@@ -29,6 +29,7 @@ from . import base
 from . import easy
 from . import fs
 from . import devices
+from ._logging import setup_logging
 
 __all__ = ["base", "easy", "fs", "devices"]
 __version__ = "1.3.4"
@@ -108,7 +109,7 @@ def _main(args=None):
 
     # setup logging
     if args.logging:
-        logging.basicConfig(level=logging.getLevelName(args.logging))
+        setup_logging(args.logging)
 
     # call the subparser run function
     args.func(args)
