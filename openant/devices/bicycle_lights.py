@@ -143,7 +143,15 @@ class BicycleLights(AntPlusDevice):
         device_id: int = 0,
         name: str = "bicycle_lights",
         trans_type: int = 0,
+        auto_request_pages: Optional[List[int]] = None,
     ):
+        """
+        :param auto_request_pages: when set, request_dp is invoked for each
+            page in this list every time common page 80 or 81 is received.
+            Useful for pulling capability/mode pages (e.g. [0x02, 0x04, 0x06])
+            that are not sent in the default broadcast rotation. Pass None
+            to disable.
+        """
         super().__init__(
             node,
             device_type=DeviceType.BicycleLights.value,
@@ -152,6 +160,9 @@ class BicycleLights(AntPlusDevice):
             name=name,
             trans_type=trans_type,
         )
+
+        self.auto_request_pages = auto_request_pages
+        self._received_pages: set = set()
 
         self.data = {
             **self.data,
@@ -175,8 +186,22 @@ class BicycleLights(AntPlusDevice):
 
     def on_data(self, data):
         page = data[0]
+        self._received_pages.add(page)
 
         _logger.debug(f"{self} on_data: {data}")
+
+        # When a common identification page arrives, optionally auto-request
+        # pages that aren't part of the default broadcast rotation
+        # (e.g. capabilities/mode descriptions). Pages already received
+        # are dropped so the loop terminates once we've seen each.
+        if page in (0x50, 0x51) and self.auto_request_pages:
+            for req_page in self.auto_request_pages:
+                if req_page in self._received_pages:
+                    continue
+                self.request_dp(
+                    page=req_page,
+                    light_index=self.data["lights"].light_index,
+                )
 
         # Light States 1
         if page == 0x01:
@@ -293,3 +318,35 @@ class BicycleLights(AntPlusDevice):
         page[1] = light_index & 0x3F
         page[2] = controller_id & 0xFF
         self.send_acknowledged_data(page)
+
+    def request_dp(
+        self,
+        page: int = 0x01,
+        no_times: int = 1,
+        light_index: int = 0,
+        descriptor_1: int = 0xFF,
+        descriptor_2: int = 0xFF,
+    ):
+        """
+        Request a data page from this bike light using common page 70 (0x46).
+
+        Per spec section 7.22.3 / Table 7-45, byte 1 carries the Light Index in
+        this profile (not the slave serial LSB used in the base class).
+
+        :param page: data page number to request
+        :param no_times: number of times the light should transmit the page
+        :param light_index: 0 = all/unconnected lights, 1-63 = specific light
+        :param descriptor_1: sub-page descriptor 1 (0xFF when not used)
+        :param descriptor_2: sub-page descriptor 2 (0xFF when not used)
+        """
+        data = [
+            0x46,
+            light_index & 0x3F,
+            0xFF,
+            descriptor_1 & 0xFF,
+            descriptor_2 & 0xFF,
+            no_times & 0x7F,
+            page & 0xFF,
+            0x01,
+        ]
+        self.send_acknowledged_data(data)
