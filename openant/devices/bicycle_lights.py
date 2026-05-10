@@ -351,7 +351,7 @@ class BicycleLights(AntPlusDevice):
         page: int = 0x01,
         no_times: int = 1,
         light_index: int = 0,
-        descriptor_1: int = 0xFF,
+        descriptor_1: int = 63,
         descriptor_2: int = 0xFF,
     ):
         """
@@ -360,10 +360,18 @@ class BicycleLights(AntPlusDevice):
         Per spec section 7.22.3 / Table 7-45, byte 1 carries the Light Index in
         this profile (not the slave serial LSB used in the base class).
 
+        descriptor_1 defaults to 63 because the only profile-defined page that
+        consumes it is page 5 (Mode Description), where it identifies which
+        mode to describe. Per spec section 5.3 supported custom modes are
+        numbered "from 63 down with no gaps", so 63 is always supported when
+        the light has any custom modes; pages that do not use a sub-page
+        descriptor ignore the field.
+
         :param page: data page number to request
         :param no_times: number of times the light should transmit the page
         :param light_index: 0 = all/unconnected lights, 1-63 = specific light
-        :param descriptor_1: sub-page descriptor 1 (0xFF when not used)
+        :param descriptor_1: sub-page descriptor 1 (e.g. mode number for
+            page 5); 0xFF when explicitly unused
         :param descriptor_2: sub-page descriptor 2 (0xFF when not used)
         """
         data = [
