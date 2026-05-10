@@ -349,4 +349,8 @@ class BicycleLights(AntPlusDevice):
             page & 0xFF,
             0x01,
         ]
+        _logger.info(
+            f"{self} requesting data page {page:#04x} "
+            f"(light_index={light_index}, no_times={no_times})"
+        )
         self.send_acknowledged_data(data)
